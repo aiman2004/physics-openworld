@@ -545,9 +545,9 @@ test('Registry schema compliance, spatial layout, and createWorldLandmark(THREE)
   }
 });
 
-test('500-step numerical stability and conserved-quantity invariants across all 5 physics simulations', () => {
+test('500-step numerical stability and conserved-quantity invariants across all 6 physics simulations', () => {
   const projects = getProjects();
-  assert.equal(projects.length, 5);
+  assert.equal(projects.length, 6);
 
   for (const proj of projects) {
     const sim = proj.createSimulation();
@@ -630,6 +630,35 @@ test('500-step numerical stability and conserved-quantity invariants across all 
         );
         break;
       }
+      case 'kerr-black-hole': {
+        assert.ok(
+          t.rPlus >= t.mass && t.rPlus <= 2 * t.mass,
+          `Kerr horizon r_+ (${t.rPlus}) must lie in [M, 2M]`
+        );
+        assert.ok(
+          Math.abs(t.rErgosphere - 2 * t.mass) < 1e-12,
+          `Kerr equatorial ergosphere r_E (${t.rErgosphere}) must equal 2M (${2 * t.mass})`
+        );
+        assert.ok(
+          t.rISCO >= t.mass && t.rISCO <= 6 * t.mass,
+          `Kerr prograde ISCO (${t.rISCO}) must lie in [M, 6M]`
+        );
+        assert.equal(t.captured, 0, 'Default zoom-whirl Kerr orbit should remain bound and uncaptured');
+        assert.ok(t.r > t.rPlus, `Default Kerr orbit radius (${t.r}) must stay outside r_+ (${t.rPlus})`);
+        assert.ok(
+          t.energyDrift < 1e-6,
+          `Kerr RK4 Killing energy drift (${t.energyDrift}) must stay < 1e-6`
+        );
+        assert.ok(
+          Math.abs(t.angularMomentum - initTelemetry.angularMomentum) < 1e-12,
+          `Kerr axial angular momentum L_z must be conserved`
+        );
+        assert.ok(
+          t.carterDrift < 1e-5,
+          `Kerr RK4 Carter constant Q drift (${t.carterDrift}) must stay < 1e-5`
+        );
+        break;
+      }
       default:
         break;
     }
@@ -639,4 +668,268 @@ test('500-step numerical stability and conserved-quantity invariants across all 
     assertDeepFinite(sim.getState(), `${proj.id}.postResetState`);
     assertDeepFinite(sim.getTelemetry(), `${proj.id}.postResetTelemetry`);
   }
+});
+
+test('Kerr Black Hole analytical bounds across spins a_* in [0, 0.5, 0.9, 0.998] and masses M', () => {
+  const spins = [0, 0.5, 0.9, 0.998];
+  const masses = [0.5, 1.0, 2.5, 4.0];
+
+  for (const M of masses) {
+    let prevRPlus = Infinity;
+    let prevRISCO = Infinity;
+    let prevRetroISCO = -Infinity;
+
+    for (const aStar of spins) {
+      const m = computeKerrMetrics(M, aStar, 78.0);
+      assertDeepFinite(m, `computeKerrMetrics(M=${M}, a_*=${aStar})`);
+
+      const a = aStar * M;
+      const expectedRPlus = M + Math.sqrt(M * M - a * a);
+      const expectedRMinus = M - Math.sqrt(M * M - a * a);
+
+      // Event horizon bounds: M <= r_+ <= 2M and exact match to M + sqrt(M^2 - a^2)
+      assert.ok(
+        Math.abs(m.rPlus - expectedRPlus) < 1e-12,
+        `r_+ mismatch at M=${M}, a_*=${aStar}: got ${m.rPlus}, expected ${expectedRPlus}`
+      );
+      assert.ok(
+        Math.abs(m.rMinus - expectedRMinus) < 1e-12,
+        `r_- mismatch at M=${M}, a_*=${aStar}: got ${m.rMinus}, expected ${expectedRMinus}`
+      );
+      assert.ok(
+        m.rPlus >= M && m.rPlus <= 2 * M + 1e-12,
+        `r_+ (${m.rPlus}) must satisfy M <= r_+ <= 2M for M=${M}, a_*=${aStar}`
+      );
+      assert.ok(
+        m.rPlus < prevRPlus,
+        `r_+ must strictly decrease with spin a_*: ${m.rPlus} !< ${prevRPlus}`
+      );
+      prevRPlus = m.rPlus;
+
+      // Equatorial ergosphere: r_E = 2M for all spins
+      assert.ok(
+        Math.abs(m.rErgosphere - 2 * M) < 1e-12,
+        `Equatorial ergosphere r_E must equal 2M (${2 * M}), got ${m.rErgosphere}`
+      );
+      assert.ok(
+        m.rErgosphere >= m.rPlus - 1e-12,
+        `Equatorial ergosphere r_E (${m.rErgosphere}) must be >= r_+ (${m.rPlus})`
+      );
+
+      // Prograde Bardeen-Press-Teukolsky ISCO: M <= r_ISCO <= 6M, monotonically decreasing with a_*
+      assert.ok(
+        m.rISCO >= M && m.rISCO <= 6 * M + 1e-11,
+        `Prograde r_ISCO (${m.rISCO}) must satisfy M <= r_ISCO <= 6M for M=${M}, a_*=${aStar}`
+      );
+      assert.ok(
+        m.rISCO > m.rPlus,
+        `Prograde r_ISCO (${m.rISCO}) must lie outside event horizon r_+ (${m.rPlus})`
+      );
+      assert.ok(
+        m.rISCO < prevRISCO,
+        `Prograde r_ISCO must monotonically decrease with spin a_*: ${m.rISCO} !< ${prevRISCO}`
+      );
+      prevRISCO = m.rISCO;
+
+      // Retrograde ISCO: 6M <= r_ISCO,ret <= 9M, monotonically increasing with a_*
+      assert.ok(
+        m.rIscoRetrograde >= 6 * M - 1e-11 && m.rIscoRetrograde <= 9 * M + 1e-11,
+        `Retrograde r_ISCO (${m.rIscoRetrograde}) must lie in [6M, 9M]`
+      );
+      assert.ok(
+        m.rIscoRetrograde > prevRetroISCO,
+        `Retrograde r_ISCO must increase with spin a_*`
+      );
+      prevRetroISCO = m.rIscoRetrograde;
+
+      // Schwarzschild limit checks at a_* = 0
+      if (aStar === 0) {
+        assert.ok(
+          Math.abs(m.rPlus - 2 * M) < 1e-12,
+          `Schwarzschild r_+(0) must equal 2M (${2 * M}), got ${m.rPlus}`
+        );
+        assert.ok(
+          Math.abs(m.rISCO - 6 * M) < 1e-11,
+          `Schwarzschild r_ISCO(0) must equal 6M (${6 * M}), got ${m.rISCO}`
+        );
+        assert.ok(
+          Math.abs(m.rPhotonPrograde - 3 * M) < 1e-11 &&
+            Math.abs(m.rPhotonRetrograde - 3 * M) < 1e-11,
+          `Schwarzschild photon sphere must sit at 3M`
+        );
+        const expectedBc = 3 * Math.sqrt(3) * M;
+        assert.ok(
+          Math.abs(m.bCritical - expectedBc) < 1e-11,
+          `Schwarzschild critical shadow radius b_c(0) must equal 3*sqrt(3)*M (${expectedBc}), got ${m.bCritical}`
+        );
+        assert.ok(
+          Math.abs(m.bCriticalPrograde - expectedBc) < 1e-11 &&
+            Math.abs(m.bCriticalRetrograde - expectedBc) < 1e-11,
+          `Schwarzschild prograde/retrograde critical impact parameters must equal 3*sqrt(3)*M`
+        );
+      } else {
+        // Frame-dragging asymmetry for a_* > 0: prograde photon sphere & critical impact parameter shrink
+        assert.ok(
+          m.rPhotonPrograde > M && m.rPhotonPrograde < 3 * M,
+          `Prograde photon sphere (${m.rPhotonPrograde}) must lie in (M, 3M) for a_*=${aStar}`
+        );
+        assert.ok(
+          m.rPhotonRetrograde > 3 * M && m.rPhotonRetrograde < 4 * M,
+          `Retrograde photon sphere (${m.rPhotonRetrograde}) must lie in (3M, 4M) for a_*=${aStar}`
+        );
+        assert.ok(
+          m.bCriticalPrograde < 3 * Math.sqrt(3) * M &&
+            m.bCriticalRetrograde > 3 * Math.sqrt(3) * M,
+          `Kerr prograde/retrograde critical impact parameters must straddle 3*sqrt(3)*M for a_*=${aStar}`
+        );
+      }
+
+      // Near-extremal Thorne spin limit a_* = 0.998: r_ISCO < 1.3M
+      if (aStar === 0.998) {
+        assert.ok(
+          m.rISCO < 1.3 * M && m.rISCO > M,
+          `Near-extremal prograde ISCO r_ISCO(0.998) (${m.rISCO}) must satisfy M < r_ISCO < 1.3M (${1.3 * M})`
+        );
+      }
+
+      // Verify simulation telemetry matches analytical helper values identically
+      const sim = createKerrSimulation({ mass: M, spin: aStar });
+      const tel = sim.getTelemetry();
+      assert.ok(Math.abs(tel.rPlus - m.rPlus) < 1e-12);
+      assert.ok(Math.abs(tel.rE - 2 * M) < 1e-12);
+      assert.ok(Math.abs(tel.rISCO - m.rISCO) < 1e-12);
+      assert.ok(Math.abs(tel.bc - m.bCritical) < 1e-12);
+
+      // Effective potential finiteness and asymptotic rest-mass limit V_eff(r -> inf) -> mu = 1
+      for (const rFactor of [1.05, 1.5, 3.0, 6.0, 20.0]) {
+        const vEff = evaluateEffectivePotential(m.rPlus * rFactor, {
+          mass: M,
+          spin: aStar,
+          lz: 3.2 * M,
+          mu: 1.0,
+          q: 0.5 * M * M,
+        });
+        assert.ok(Number.isFinite(vEff) && vEff >= 0, `V_eff must be finite and non-negative, got ${vEff}`);
+      }
+      const vAsymptotic = evaluateEffectivePotential(1e5 * M, {
+        mass: M,
+        spin: aStar,
+        lz: 3.0 * M,
+        mu: 1.0,
+        q: 0.0,
+      });
+      assert.ok(
+        Math.abs(vAsymptotic - 1.0) < 1e-4,
+        `Massive particle effective potential must approach mu=1 at spatial infinity, got ${vAsymptotic}`
+      );
+    }
+  }
+});
+
+test('Kerr Black Hole 500+ step RK4 geodesic integration across all presets, spins, and 3D Carter-Q orbits', () => {
+  assert.deepEqual(
+    KERR_PRESETS,
+    ['capture', 'photon-sphere', 'zoom-whirl', 'slingshot'],
+    'KERR_PRESETS must expose all 4 required relativistic trajectory presets'
+  );
+
+  for (const spin of [0, 0.5, 0.9, 0.998]) {
+    for (const preset of KERR_PRESETS) {
+      const sim = createKerrSimulation({ mass: 1.0, spin, preset });
+      const initTel = sim.getTelemetry();
+      assertDeepFinite(initTel, `kerr(${preset}, spin=${spin}).initTel`);
+      assertDeepFinite(sim.getState(), `kerr(${preset}, spin=${spin}).initState`);
+
+      for (let s = 1; s <= 550; s++) {
+        sim.step();
+        if (s === 100 || s === 300 || s === 550) {
+          assertDeepFinite(sim.getState(), `kerr(${preset}, spin=${spin}).state@${s}`);
+          assertDeepFinite(sim.getTelemetry(), `kerr(${preset}, spin=${spin}).tel@${s}`);
+        }
+      }
+
+      const finalTel = sim.getTelemetry();
+      assertDeepFinite(sim.getTrail(), `kerr(${preset}, spin=${spin}).trail`);
+
+      if (preset === 'capture') {
+        assert.equal(
+          finalTel.captured,
+          1,
+          `Sub-critical 'capture' preset at spin=${spin} should cleanly capture at horizon guard`
+        );
+        assert.ok(
+          finalTel.r >= finalTel.rPlus,
+          `Captured ray radius (${finalTel.r}) must clamp cleanly outside r_+ (${finalTel.rPlus})`
+        );
+      } else {
+        assert.equal(
+          finalTel.captured,
+          0,
+          `Preset "${preset}" at spin=${spin} must remain non-captured across 550 steps`
+        );
+        assert.ok(
+          Math.abs(finalTel.E - initTel.E) < 1e-6 && finalTel.energyDrift < 1e-6,
+          `Killing energy E drift (${finalTel.energyDrift}) exceeded 1e-6 on ${preset} (spin=${spin})`
+        );
+        assert.ok(
+          Math.abs(finalTel.Lz - initTel.Lz) < 1e-12,
+          `Axial angular momentum L_z must remain exact on ${preset} (spin=${spin})`
+        );
+        assert.ok(
+          Math.abs(finalTel.Q - initTel.Q) < 1e-5 && finalTel.carterDrift < 1e-5,
+          `Carter constant Q drift (${finalTel.carterDrift}) exceeded 1e-5 on ${preset} (spin=${spin})`
+        );
+      }
+    }
+  }
+
+  // Non-equatorial 3D Kerr bound orbit (massive particle mu=1, Q > 0) testing polar Carter constant Q conservation
+  const inclinedMassive = createKerrSimulation({
+    mass: 1.0,
+    spin: 0.9,
+    mu: 1.0,
+    energy: 0.972,
+    angularMomentum: 3.15,
+    carterQ: 2.25,
+  });
+  const initInc = inclinedMassive.getTelemetry();
+  assert.ok(Math.abs(initInc.Q - 2.25) < 1e-6, `Expected initial Carter Q ~ 2.25, got ${initInc.Q}`);
+
+  let minTheta = Math.PI;
+  let maxTheta = 0;
+  for (let s = 1; s <= 550; s++) {
+    inclinedMassive.step();
+    const st = inclinedMassive.getState();
+    if (st.theta < minTheta) minTheta = st.theta;
+    if (st.theta > maxTheta) maxTheta = st.theta;
+  }
+  const finalInc = inclinedMassive.getTelemetry();
+  assertDeepFinite(finalInc, 'inclinedMassive.finalTelemetry');
+  assert.equal(finalInc.captured, 0, '3D inclined bound orbit must remain uncaptured');
+  assert.ok(
+    maxTheta - minTheta > 0.2,
+    `Non-zero Carter constant Q=2.25 must drive genuine polar theta libration, range=${maxTheta - minTheta}`
+  );
+  assert.ok(
+    Math.abs(finalInc.E - initInc.E) < 1e-6,
+    `3D inclined orbit energy E must be conserved within 1e-6, drift=${Math.abs(finalInc.E - initInc.E)}`
+  );
+  assert.ok(
+    Math.abs(finalInc.Lz - initInc.Lz) < 1e-12,
+    `3D inclined orbit L_z must be conserved`
+  );
+  assert.ok(
+    Math.abs(finalInc.Q - initInc.Q) < 1e-5,
+    `3D inclined orbit Carter constant Q must be conserved within 1e-5, drift=${Math.abs(finalInc.Q - initInc.Q)}`
+  );
+
+  // Interactive parameter mutation & preset switching finite-state check
+  inclinedMassive.setParam('spin', 0.998);
+  inclinedMassive.setParam('mass', 1.8);
+  inclinedMassive.setParam('inclination', 84);
+  inclinedMassive.setParam('impactParam', 4.8);
+  inclinedMassive.setParam('mu', 0);
+  for (let s = 0; s < 120; s++) inclinedMassive.step();
+  assertDeepFinite(inclinedMassive.getState(), 'postSetParam.state');
+  assertDeepFinite(inclinedMassive.getTelemetry(), 'postSetParam.telemetry');
 });
