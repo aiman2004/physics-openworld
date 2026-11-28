@@ -1,0 +1,10 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Node / editor artifacts
+node_modules/
+*.log
+.vscode/
+.idea/

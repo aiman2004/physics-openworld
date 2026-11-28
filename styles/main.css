@@ -1,0 +1,496 @@
+/* ==========================================================================
+   AETHERIS // Cosmic-Observatory Master Stylesheet
+   ========================================================================== */
+
+:root {
+  /* Core Void Palette */
+  --bg-void: #07090f;
+  --bg-deep: #0b101d;
+  --bg-elevated: #11182b;
+
+  /* Translucent Glassmorphism */
+  --glass-bg: rgba(10, 15, 28, 0.72);
+  --glass-bg-strong: rgba(8, 12, 22, 0.88);
+  --glass-bg-subtle: rgba(15, 23, 42, 0.52);
+  --glass-border: rgba(96, 215, 255, 0.22);
+  --glass-border-strong: rgba(110, 231, 255, 0.46);
+  --glass-highlight: rgba(255, 255, 255, 0.07);
+  --glass-blur: blur(16px) saturate(145%);
+
+  /* Spectral Accents */
+  --accent-cyan: #38bdf8;
+  --glow-cyan: #00f0ff;
+  --accent-violet: #a855f7;
+  --glow-violet: #c084fc;
+  --accent-gold: #f59e0b;
+  --glow-gold: #fbbf24;
+  --accent-emerald: #10b981;
+  --accent-rose: #f43f5e;
+
+  /* Typography & Ink */
+  --text-primary: #eef4ff;
+  --text-secondary: #9fb0cc;
+  --text-muted: #64748b;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Elevation & Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-glass: 0 16px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-highlight);
+  --shadow-glow-cyan: 0 0 22px rgba(56, 189, 248, 0.32);
+  --shadow-glow-violet: 0 0 24px rgba(168, 85, 247, 0.32);
+  --shadow-glow-gold: 0 0 22px rgba(245, 158, 11, 0.32);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Root Viewport & Overlay Mount Containers
+   Zero-specificity :where() defaults allow UI modules to toggle visibility
+   and pointer-events cleanly via classes or inline styles without conflicts.
+   ========================================================================== */
+
+#world-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #0d1528 0%, var(--bg-void) 75%);
+}
+
+#world-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+}
+
+#world-container canvas:active {
+  cursor: grabbing;
+}
+
+:where(#hud-root) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+:where(#hud-root) button,
+:where(#hud-root) a,
+:where(#hud-root) input,
+:where(#hud-root) select {
+  pointer-events: auto;
+}
+
+:where(#map-root) {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+:where(#lab-modal-root) {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+:where(#lab-modal-root) > * {
+  pointer-events: auto;
+}
+
+#lab-modal-root[style*="display: flex"],
+#lab-modal-root[style*="display: grid"],
+#lab-modal-root[style*="display: block"] {
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   Shared Scientific Glassmorphism & Control Utilities
+   ========================================================================== */
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-glass);
+}
+
+.glass-panel-strong {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-glass);
+}
+
+.cosmic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-border);
+  background: rgba(17, 26, 46, 0.78);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.cosmic-btn:hover {
+  border-color: var(--accent-cyan);
+  background: rgba(24, 40, 72, 0.9);
+  box-shadow: var(--shadow-glow-cyan);
+  transform: translateY(-1px);
+}
+
+.cosmic-btn:active {
+  transform: translateY(0);
+}
+
+.cosmic-btn--accent {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(109, 40, 217, 0.42));
+}
+
+.cosmic-btn--gold {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.42), rgba(124, 45, 18, 0.45));
+  color: #fef3c7;
+}
+
+.cosmic-btn--gold:hover {
+  border-color: var(--glow-gold);
+  box-shadow: var(--shadow-glow-gold);
+}
+
+.kbd-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(7, 9, 15, 0.72);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Crisp KaTeX Equation Styling on Dark Glass */
+.katex {
+  color: #f4f8ff;
+  font-size: 1.06em;
+}
+
+.katex-display {
+  margin: 0.45em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+/* Custom Range Inputs & Scrollbars */
+input[type="range"] {
+  accent-color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(7, 9, 15, 0.55);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(96, 215, 255, 0.28);
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(96, 215, 255, 0.52);
+}
+
+/* ==========================================================================
+   Interactive 3D Topological World Map Overlay (#map-root)
+   ========================================================================== */
+
+.topo-map-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  background: radial-gradient(circle at 46% 50%, rgba(12, 20, 38, 0.88) 0%, rgba(5, 7, 13, 0.95) 100%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.985);
+  transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
+}
+
+.topo-map-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.topo-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  margin-bottom: 14px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-glass);
+}
+
+.topo-map-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.topo-map-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+}
+
+.topo-map-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+
+.topo-map-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topo-map-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+}
+
+.topo-map-stage {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(18, 34, 64, 0.42) 0%, rgba(7, 9, 15, 0.92) 78%);
+  box-shadow: var(--shadow-glass);
+  overflow: hidden;
+}
+
+.topo-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.topo-map-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.topo-map-stage-hud {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  background: rgba(7, 10, 19, 0.78);
+  border: 1px solid rgba(96, 215, 255, 0.18);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.topo-map-readout {
+  color: var(--accent-cyan);
+}
+
+.topo-map-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+  overflow-y: auto;
+}
+
+.topo-map-sidebar-heading {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.topo-waypoint-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(13, 20, 36, 0.76);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.topo-waypoint-card:hover,
+.topo-waypoint-card.is-hovered {
+  border-color: var(--waypoint-color, var(--accent-cyan));
+  background: rgba(19, 30, 54, 0.92);
+  transform: translateX(2px);
+}
+
+.topo-waypoint-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topo-waypoint-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--waypoint-color, var(--accent-cyan));
+}
+
+.topo-waypoint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--waypoint-color, var(--accent-cyan));
+  box-shadow: 0 0 10px var(--waypoint-color, var(--accent-cyan));
+}
+
+.topo-waypoint-coords {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.topo-waypoint-name {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.topo-waypoint-btns {
+  display: flex;
+  gap: 7px;
+}
+
+.topo-waypoint-btn {
+  flex: 1;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(8, 12, 22, 0.8);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.topo-waypoint-btn:hover {
+  border-color: var(--waypoint-color, var(--accent-cyan));
+  background: rgba(24, 38, 68, 0.95);
+}
+
+.topo-waypoint-btn--primary {
+  border-color: color-mix(in srgb, var(--waypoint-color, var(--accent-cyan)) 58%, transparent);
+  background: color-mix(in srgb, var(--waypoint-color, var(--accent-cyan)) 18%, rgba(10, 15, 28, 0.9));
+}
+
+@media (max-width: 960px) {
+  .topo-map-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(280px, 1fr) 220px;
+  }
+}
