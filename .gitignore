@@ -3,8 +3,9 @@
 Thumbs.db
 Desktop.ini
 
-# Node / editor artifacts
+# Node / editor / temp artifacts
 node_modules/
 *.log
+*.tmp
 .vscode/
 .idea/

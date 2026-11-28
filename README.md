@@ -46,7 +46,7 @@ All simulations self-register in [`src/projects/registry.js`](./src/projects/reg
 | [`symplectic-lensing`](./src/projects/symplectic-lensing.js) | **Symplectic N-Body Chaos & Gravitational Lensing**<br>*Gravitation & Celestial Mechanics* | `(-70, 51)` | **4th-Order Yoshida (1990)** symplectic integrator (Plummer + 1PN potential) + GR thin-lens Jacobian solver | Shadow Hamiltonian $E = T + V_{\text{eff}}$, fractional drift $\lvert\Delta E / E_0\rvert$, axial $L_z$, virial ratio $2T/\lvert V\rvert$, magnification $\mu$ |
 | [`chirikov-chaos`](./src/projects/chirikov-chaos.js) | **Chirikov–Taylor Standard Map & KAM Breakdown**<br>*Hamiltonian Chaos & Nonlinear Dynamics* | `(-68, -50)` | Exact **area-preserving symplectic twist map** on $\mathbb{T}^2$ + **Benettin QR** tangent-space variational Jacobian | Exact symplectic determinant $\det(\mathbf{J}_n) \equiv 1$, Lyapunov spectrum $(\lambda_1, \lambda_2)$, action diffusion $D_p$, chaotic fraction |
 | [`mhd-turbulence`](./src/projects/mhd-turbulence.js) | **2D Magnetohydrodynamic Orszag–Tang Turbulence**<br>*Plasma Physics & Magnetohydrodynamics* | `(27, -82)` | Dealiased **2D Pseudo-Spectral Fourier** ($64 \times 64$, Orszag $2/3$-rule) + **Integrating-Factor RK4 (IF-RK4)** | Total energy $E_{\text{kin}} + E_{\text{mag}}$, cross-helicity $\langle\mathbf{u}\cdot\mathbf{B}\rangle$, mean-square potential $\langle A_z^2 \rangle$, enstrophy $\Omega$, peak $\lvert J_z \rvert_{\max}$ |
-| [`kerr-black-hole`](./src/projects/kerr-black-hole.js) | **General Relativistic Kerr Black Hole**<br>*General Relativity & Black Hole Astrophysics* | `(82, -60)` | **WebGL2 backward null-geodesic RK4 ray tracer** (ZAMO tetrad) + canonical **Boyer–Lindquist Hamiltonian RK4** | Killing energy $E = -p_t$, axial $L_z = p_\phi$, **Carter's constant $Q$**, mass-shell $\mathcal{H}$, analytical $r_+$, $r_E$, $r_{\text{ISCO}}$, $b_c$ |
+| [`kerr-black-hole`](./src/projects/kerr-black-hole.js) | **General Relativistic Kerr Black Hole**<br>*General Relativity & Black Hole Astrophysics* | `(82, -60)` | **WebGL2 backward null-geodesic RK4 ray tracer** (ZAMO tetrad + singularity-free $S^2$ angular basis) + canonical **Boyer–Lindquist Hamiltonian RK4** | Killing energy $E = -p_t$, axial $L_z = p_\phi$, **Carter's constant $Q$**, mass-shell $\mathcal{H}$, analytical $r_+$, $r_E$, $r_{\text{ISCO}}$, $b_c$ |
 
 ---
 
@@ -107,7 +107,7 @@ $$
 
 ### 6. General Relativistic Kerr Black Hole (`kerr-black-hole`)
 
-Combines a real-time **WebGL2 (`#version 300 es`) backward null-geodesic adaptive RK4 ray tracer** in a Zero-Angular-Momentum Observer (ZAMO) orthonormal tetrad with a canonical **Boyer–Lindquist Hamiltonian geodesic & radial effective-potential laboratory** ($G = c = 1$, dimensionless spin $a_* = J/M^2 \in [0, 0.998]$). Resolves Lense–Thirring frame-dragging, the asymmetric D-shaped shadow, $n \ge 1$ lensed Einstein photon sub-rings, and a Novikov–Thorne Keplerian accretion disk truncated at the Bardeen–Press–Teukolsky ISCO with exact relativistic Liouville Doppler beaming $I_{\text{obs}} = g^4 I_{\text{emit}}$:
+Combines a real-time **WebGL2 (`#version 300 es`) backward null-geodesic adaptive RK4 ray tracer** in a Zero-Angular-Momentum Observer (ZAMO) orthonormal tetrad (using a coordinate-singularity-free $S^2$ unit-sphere & tangent-momentum formulation across the spin poles) with a canonical **Boyer–Lindquist Hamiltonian geodesic & radial effective-potential laboratory** ($G = c = 1$, dimensionless spin $a_* = J/M^2 \in [0, 0.998]$). Resolves Lense–Thirring frame-dragging, the asymmetric D-shaped shadow, $n \ge 1$ lensed Einstein photon sub-rings, and a Novikov–Thorne Keplerian accretion disk truncated at the Bardeen–Press–Teukolsky ISCO with exact relativistic Liouville Doppler beaming $I_{\text{obs}} = g^4 I_{\text{emit}}$:
 
 $$
 \begin{aligned}
@@ -139,7 +139,9 @@ $$
 ```text
 physics-openworld/
 ├── index.html                      # Zero-bundler ESM entry & CDN importmap (Three.js 0.169.0, KaTeX 0.16.11)
+├── README.md                       # Observatory documentation, physics derivations & quickstart guide
 ├── GEMINI.md                       # Permanent architecture, numerical rigor & module contracts
+├── .gitignore                      # Excludes OS, editor, and temporary build/log artifacts
 ├── styles/
 │   └── main.css                    # Cosmic-observatory #07090f palette, glassmorphism & typography
 ├── src/

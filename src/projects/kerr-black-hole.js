@@ -1282,46 +1282,55 @@ float computeProgradeISCO(float M, float aStar) {
 }
 
 // Evaluates Hamilton's equations d/d(sigma) for null geodesic (mu = 0, p_t = -1, p_phi = Lz)
-// Returns state derivative: vec4(dr, dtheta, dpr, dptheta), and outputs dphi
-vec4 kerrNullRHS(vec4 st, float M, float a, float Lz, out float dphi) {
-  float r = st.x;
-  float th = st.y;
-  float pr = st.z;
-  float pth = st.w;
-
-  float sinTh = sin(th);
-  float cosTh = cos(th);
-  float sgn = sinTh >= 0.0 ? 1.0 : -1.0;
-  float safeSin = sgn * max(abs(sinTh), 1.2e-3);
-  float sinSq = safeSin * safeSin;
-  float sinCube = safeSin * sinSq;
+// using a coordinate-singularity-free S^2 unit-vector + tangent-momentum (u, piVec) representation
+// so rays crossing near or directly over the spin poles (theta = 0, pi) never suffer 1/sin(theta) seams.
+void kerrNullRHS_S2(
+  vec2 radSt,
+  vec3 u,
+  vec3 piVec,
+  float M,
+  float a,
+  float Lz,
+  out vec2 dRad,
+  out vec3 du,
+  out vec3 dpiVec
+) {
+  float r = radSt.x;
+  float pr = radSt.y;
+  float uz = clamp(u.z, -1.0, 1.0);
 
   float r2 = r * r;
   float a2 = a * a;
-  float sigma = r2 + a2 * cosTh * cosTh;
+  float sigma = r2 + a2 * uz * uz;
   float invSigma = 1.0 / max(sigma, 1e-6);
   float delta = max(r2 - 2.0 * M * r + a2, 1e-5);
   float invDelta = 1.0 / delta;
 
+  float piSq = dot(piVec, piVec);
+  float sinSq = max(0.0, 1.0 - uz * uz);
+
   // With p_t = -1, P = -(r^2 + a^2) + a * Lz
   float P = -(r2 + a2) + a * Lz;
-  float F = -(P * P) * invDelta + delta * pr * pr + pth * pth
-            + (Lz * Lz) / sinSq - 2.0 * a * Lz + a2 * sinSq;
+  float F = -(P * P) * invDelta + delta * pr * pr + piSq - 2.0 * a * Lz + a2 * sinSq;
   float fOverSigma = F * invSigma;
 
   float dr = delta * invSigma * pr;
-  float dtheta = invSigma * pth;
-  dphi = invSigma * (-a * P * invDelta + Lz / sinSq - a);
-
   float dpr = invSigma * (
     -2.0 * r * P * invDelta
     - (r - M) * P * P * invDelta * invDelta
     - (r - M) * pr * pr
     + r * fOverSigma
   );
-  float dptheta = cosTh * invSigma * ((Lz * Lz) / sinCube - a2 * safeSin * (1.0 + fOverSigma));
+  dRad = vec2(dr, dpr);
 
-  return vec4(dr, dtheta, dpr, dptheta);
+  // Frame-dragging angular rate omega_FD = (-a * P / Delta - a) / Sigma
+  float omegaFD = invSigma * (-a * P * invDelta - a);
+  du = invSigma * piVec + omegaFD * vec3(-u.y, u.x, 0.0);
+
+  vec3 zMinusUzU = vec3(-uz * u.x, -uz * u.y, 1.0 - uz * uz);
+  dpiVec = -(piSq * invSigma) * u
+           + omegaFD * vec3(-piVec.y, piVec.x, 0.0)
+           + (a2 * uz * invSigma * (1.0 + fOverSigma)) * zMinusUzU;
 }
 
 // Evaluates glowing thin Novikov-Thorne Keplerian accretion disk emission at equatorial hit (rHit, phiHit)
@@ -1402,6 +1411,8 @@ void main() {
 
   float sinTh0 = sin(th0);
   float cosTh0 = cos(th0);
+  float cosPhi0 = cos(phi0);
+  float sinPhi0 = sin(phi0);
   float rObs2 = rObs * rObs;
   float a2 = a * a;
   float sigma0 = rObs2 + a2 * cosTh0 * cosTh0;
@@ -1410,7 +1421,7 @@ void main() {
 
   float alpha0 = sqrt((sigma0 * delta0) / A0);
   float omega0 = (2.0 * M * a * rObs) / A0;
-  float sqrtGpp0 = sqrt((A0 * sinTh0 * sinTh0) / sigma0);
+  float sqrtAOverSigma0 = sqrt(A0 / sigma0);
 
   // Physical forward photon arriving at camera moves along (+e_r - scrU * e_phi + scrV * e_theta):
   // -> Left screen (scrU < 0) gives n_phi > 0 => Lz > 0 (prograde: flattened D-shadow AND Doppler blueshift!)
@@ -1421,101 +1432,109 @@ void main() {
 
   float prInit = nr * sqrt(sigma0 / delta0);
   float pthInit = nth * sqrt(sigma0);
-  float pphiInit = nphi * sqrtGpp0;
+  float pphiOverSinInit = nphi * sqrtAOverSigma0;
+  float pphiInit = pphiOverSinInit * sinTh0;
   float energyObs = alpha0 + omega0 * pphiInit;
 
   // Normalize covariant 4-momentum by E = energyObs so p_t = -1.0 and Lz = lambda = p_phi / E
   float invE = 1.0 / max(energyObs, 1e-6);
-  vec4 state = vec4(rObs, th0, prInit * invE, pthInit * invE);
-  float phi = phi0;
+  vec2 radState = vec2(rObs, prInit * invE);
   float Lz = pphiInit * invE;
+
+  // Unit-sphere S^2 position uVec and tangent angular momentum piVec (singularity-free across poles!)
+  vec3 uVec = vec3(sinTh0 * cosPhi0, sinTh0 * sinPhi0, cosTh0);
+  vec3 eTh0 = vec3(cosTh0 * cosPhi0, cosTh0 * sinPhi0, -sinTh0);
+  vec3 ePhi0 = vec3(-sinPhi0, cosPhi0, 0.0);
+  vec3 piVec = (pthInit * invE) * eTh0 + (pphiOverSinInit * invE) * ePhi0;
 
   vec3 accumCol = vec3(0.0);
   float transmittance = 1.0;
   bool captured = false;
   int diskCrossings = 0;
 
-  float prevCosTh = cos(state.y);
-  float prevR = state.x;
-  float prevPhi = phi;
+  vec3 prevU = uVec;
+  float prevR = radState.x;
 
   float horizonCaptureR = rPlus * 1.016;
   float rEscape = max(34.0 * M, rObs * 1.18);
 
   // Backward RK4 geodesic integration (d_sigma = -h < 0) through curved Kerr spacetime
-  const int MAX_STEPS = 112;
+  const int MAX_STEPS = 128;
   for (int stepIdx = 0; stepIdx < MAX_STEPS; stepIdx++) {
-    float rCurr = state.x;
+    float rCurr = radState.x;
     if (rCurr <= horizonCaptureR) {
       captured = true;
       break;
     }
-    // Note: backward ray moves outward toward infinity when state.z (pr) < 0!
-    if (stepIdx > 4 && rCurr > rEscape && state.z < 0.0) {
+    // Note: backward ray moves outward toward infinity when radState.y (pr) < 0!
+    if (stepIdx > 4 && rCurr > rEscape && radState.y < 0.0) {
       break;
     }
     if (transmittance < 0.015) {
       break;
     }
 
-    // Smooth adaptive radial step sizing: fast in asymptotic flat region, ultra-fine near photon sphere & r_+
+    // Smooth adaptive radial & angular step sizing: fast in flat region, ultra-fine near photon sphere & poles
     float gap = max(0.03 * M, rCurr - 0.95 * rPlus);
     float h = clamp(0.135 * gap, 0.024 * M, 1.35 * M);
     if (rCurr > 10.0 * M) {
-      h = min(2.4 * M, 0.16 * rCurr);
+      h = min(2.2 * M, 0.15 * rCurr);
     }
+    float angRate = (length(piVec) + 2.0 * a) / max(rCurr * rCurr, 0.5 * M * M);
+    h = min(h, 0.18 / max(angRate, 1e-4));
 
-    float dphi1, dphi2, dphi3, dphi4;
-    vec4 k1 = -h * kerrNullRHS(state, M, a, Lz, dphi1);
-    dphi1 *= -h;
+    vec2 dr1, dr2, dr3, dr4;
+    vec3 du1, du2, du3, du4;
+    vec3 dp1, dp2, dp3, dp4;
 
-    vec4 st2 = state + 0.5 * k1;
-    st2.x = max(rPlus * 1.004, st2.x);
-    vec4 k2 = -h * kerrNullRHS(st2, M, a, Lz, dphi2);
-    dphi2 *= -h;
+    kerrNullRHS_S2(radState, uVec, piVec, M, a, Lz, dr1, du1, dp1);
+    vec2 kr1 = -h * dr1;
+    vec3 ku1 = -h * du1;
+    vec3 kp1 = -h * dp1;
 
-    vec4 st3 = state + 0.5 * k2;
-    st3.x = max(rPlus * 1.004, st3.x);
-    vec4 k3 = -h * kerrNullRHS(st3, M, a, Lz, dphi3);
-    dphi3 *= -h;
+    vec2 rSt2 = radState + 0.5 * kr1;
+    rSt2.x = max(rPlus * 1.004, rSt2.x);
+    kerrNullRHS_S2(rSt2, uVec + 0.5 * ku1, piVec + 0.5 * kp1, M, a, Lz, dr2, du2, dp2);
+    vec2 kr2 = -h * dr2;
+    vec3 ku2 = -h * du2;
+    vec3 kp2 = -h * dp2;
 
-    vec4 st4 = state + k3;
-    st4.x = max(rPlus * 1.004, st4.x);
-    vec4 k4 = -h * kerrNullRHS(st4, M, a, Lz, dphi4);
-    dphi4 *= -h;
+    vec2 rSt3 = radState + 0.5 * kr2;
+    rSt3.x = max(rPlus * 1.004, rSt3.x);
+    kerrNullRHS_S2(rSt3, uVec + 0.5 * ku2, piVec + 0.5 * kp2, M, a, Lz, dr3, du3, dp3);
+    vec2 kr3 = -h * dr3;
+    vec3 ku3 = -h * du3;
+    vec3 kp3 = -h * dp3;
 
-    vec4 nextState = state + (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0;
-    float nextPhi = phi + (dphi1 + 2.0 * dphi2 + 2.0 * dphi3 + dphi4) / 6.0;
+    vec2 rSt4 = radState + kr3;
+    rSt4.x = max(rPlus * 1.004, rSt4.x);
+    kerrNullRHS_S2(rSt4, uVec + ku3, piVec + kp3, M, a, Lz, dr4, du4, dp4);
+    vec2 kr4 = -h * dr4;
+    vec3 ku4 = -h * du4;
+    vec3 kp4 = -h * dp4;
 
-    // Keep polar coordinate inside (0, pi) cleanly
-    if (nextState.y < 0.002) {
-      nextState.y = 0.004 - nextState.y;
-      nextState.w = -nextState.w;
-      nextPhi += 3.14159265;
-    } else if (nextState.y > 3.13959) {
-      nextState.y = 6.27918 - nextState.y;
-      nextState.w = -nextState.w;
-      nextPhi += 3.14159265;
-    }
+    vec2 nextRad = radState + (kr1 + 2.0 * kr2 + 2.0 * kr3 + kr4) / 6.0;
+    vec3 nextU = normalize(uVec + (ku1 + 2.0 * ku2 + 2.0 * ku3 + ku4) / 6.0);
+    vec3 rawNextPi = piVec + (kp1 + 2.0 * kp2 + 2.0 * kp3 + kp4) / 6.0;
+    vec3 nextPi = rawNextPi - dot(rawNextPi, nextU) * nextU;
 
-    float currCosTh = cos(nextState.y);
-
-    // Check equatorial disk plane crossing (theta = pi/2 <=> cos(theta) = 0)
-    if (prevCosTh * currCosTh <= 0.0 && diskCrossings < 3 && nextState.x > horizonCaptureR) {
-      float frac = abs(prevCosTh) / max(abs(prevCosTh) + abs(currCosTh), 1e-7);
-      float rHit = mix(prevR, nextState.x, frac);
-      float phiHit = mix(prevPhi, nextPhi, frac);
+    // Check equatorial disk plane crossing (theta = pi/2 <=> u.z = 0)
+    if (prevU.z * nextU.z <= 0.0 && diskCrossings < 3 && nextRad.x > horizonCaptureR) {
+      float frac = abs(prevU.z) / max(abs(prevU.z) + abs(nextU.z), 1e-7);
+      float rHit = mix(prevR, nextRad.x, frac);
+      vec3 uHit = normalize(mix(prevU, nextU, frac));
+      float phiHit = atan(uHit.y, uHit.x);
       shadeAccretionDisk(rHit, phiHit, M, a, rISCO, Lz, diskCrossings, accumCol, transmittance);
       diskCrossings++;
     }
 
-    prevCosTh = currCosTh;
-    prevR = nextState.x;
-    prevPhi = nextPhi;
-    state = nextState;
-    phi = nextPhi;
+    prevU = nextU;
+    prevR = nextRad.x;
+    radState = nextRad;
+    uVec = nextU;
+    piVec = nextPi;
 
-    if (state.x <= horizonCaptureR) {
+    if (radState.x <= horizonCaptureR) {
       captured = true;
       break;
     }
@@ -1523,11 +1542,9 @@ void main() {
 
   if (!captured && transmittance > 0.005) {
     // Asymptotic 1/r sky projection so distant stars never swim with finite rEscape
-    float rEnd = max(state.x, 4.0 * M);
-    float sinEnd = max(abs(sin(state.y)), 0.02);
-    float thSky = clamp(state.y - state.w / rEnd, 0.005, 3.136);
-    float phiSky = phi - Lz / (rEnd * sinEnd * sinEnd);
-    vec3 skyDir = vec3(sin(thSky) * cos(phiSky), cos(thSky), sin(thSky) * sin(phiSky));
+    float rEnd = max(radState.x, 4.0 * M);
+    vec3 uSky = normalize(uVec - piVec / rEnd);
+    vec3 skyDir = vec3(uSky.x, uSky.z, uSky.y);
     accumCol += transmittance * sampleLensedStarfield(skyDir);
   }
 
@@ -2033,13 +2050,13 @@ export function mountLab(canvasContainer, controlsContainer) {
     {
       key: 'angularMomentum',
       label: 'Ang. Momentum L_z',
-      fmt: (t) => t.angularMomentum.toFixed(4),
-      sub: (t) => `b = L_z/E = ${t.impactParam.toFixed(3)}`
+      fmt: (t) => (Math.abs(t.angularMomentum) < 1e-11 ? 0 : t.angularMomentum).toFixed(4),
+      sub: (t) => `b = L_z/E = ${(Math.abs(t.impactParam) < 1e-11 ? 0 : t.impactParam).toFixed(3)}`
     },
     {
       key: 'carterConstant',
       label: 'Carter Constant Q',
-      fmt: (t) => t.carterConstant.toFixed(5),
+      fmt: (t) => (Math.abs(t.carterConstant) < 1e-11 ? 0 : t.carterConstant).toFixed(5),
       sub: (t) => `|ΔQ| = ${t.carterDrift.toExponential(1)}`
     },
     {
