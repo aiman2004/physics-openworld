@@ -597,6 +597,10 @@ test('500-step numerical stability and conserved-quantity invariants across all 
           Math.abs(popSum - t.norm) < 0.05,
           `Adiabatic populations (${popSum}) should sum to total norm (${t.norm})`
         );
+        assert.ok(
+          Math.abs(t.totalEnergy - initTelemetry.totalEnergy) < 0.01 * Math.abs(initTelemetry.totalEnergy),
+          `Total energy <T> + <V> must stay constant, went from ${initTelemetry.totalEnergy} to ${t.totalEnergy}`
+        );
         break;
       }
       case 'symplectic-lensing': {

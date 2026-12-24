@@ -10,6 +10,12 @@
 
 Pilot a geometric telemetry probe across a procedural analytical manifold, follow luminous geodesic pathways to kinetic 3D monuments, and step inside full-screen laboratories running genuine symplectic, pseudo-spectral, unitary split-step Fourier, relativistic retarded-time, and curved-spacetime General Relativistic integrators—complete with live conserved-quantity telemetry.
 
+<p>
+  <img src="docs/kerr-black-hole.webp" width="100%" alt="The Kerr black hole lab: a ray-traced black hole with its bright disk, the orbit of a test particle and the effective potential">
+  <img src="docs/world.webp" width="49%" alt="The open world: a probe on its landing pad, glowing paths leading to the labs and a radar in the corner">
+  <img src="docs/chirikov-map.webp" width="49%" alt="The Chirikov standard map lab: closed orbits in cyan inside a gold band of chaotic points">
+</p>
+
 ---
 
 ## Key Features

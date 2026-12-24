@@ -243,7 +243,7 @@ export function createSimulation(customParams = {}) {
       psi2Re[idx] = r2 * c - i2 * s;
       psi2Im[idx] = r2 * s + i2 * c;
     }
-    kineticEnergy = (sumK * CELL_AREA) / (totalCells * totalCells);
+    kineticEnergy = (sumK * CELL_AREA) / totalCells; // Parseval for the unnormalized forward FFT
 
     fft2D(psi1Re, psi1Im, GRID_N, true);
     fft2D(psi2Re, psi2Im, GRID_N, true);
@@ -331,7 +331,7 @@ export function createSimulation(customParams = {}) {
         const m2 = kScratch2Re[idx] * kScratch2Re[idx] + kScratch2Im[idx] * kScratch2Im[idx];
         sumK += 0.5 * k2 * (m1 + m2);
       }
-      kineticEnergy = (sumK * CELL_AREA) / (totalCells * totalCells);
+      kineticEnergy = (sumK * CELL_AREA) / totalCells; // Parseval for the unnormalized forward FFT
     }
     totalEnergy = kineticEnergy + potentialEnergy;
   }
